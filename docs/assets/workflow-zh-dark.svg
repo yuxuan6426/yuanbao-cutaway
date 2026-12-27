@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480" role="img" aria-label="yuanbao-cutaway 运行机制：从字幕选镜到剪映草稿">
+  <defs>
+    <pattern id="swiss-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0 H0 V24" fill="none" stroke="#162033" stroke-width="1"/>
+    </pattern>
+    <marker id="arr-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M0 1.5 L9 5 L0 8.5 Z" fill="#F8FAFC"/>
+    </marker>
+    <marker id="arr-sig" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M0 1.5 L9 5 L0 8.5 Z" fill="#F97316"/>
+    </marker>
+    <marker id="arr-rail" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 1.5 L9 5 L0 8.5 Z" fill="#38BDF8"/>
+    </marker>
+  </defs>
+
+  <!-- Drafting sheet -->
+  <rect x="0" y="0" width="1200" height="480" fill="#0B1120"/>
+  <rect x="0" y="0" width="1200" height="480" fill="url(#swiss-grid)"/>
+  <rect x="16" y="16" width="1168" height="448" fill="none" stroke="#F8FAFC" stroke-width="1.5"/>
+
+  <!-- Header bar -->
+  <rect x="48" y="38" width="310" height="24" fill="#E2E8F0"/>
+  <text x="58" y="55" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, monospace" font-size="12" font-weight="700" fill="#0B1120" letter-spacing="0.8">FIG. 01 // 运行机制 · 字幕到剪映三轨草稿</text>
+  <text x="48" y="92" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="22" font-weight="800" fill="#F8FAFC">从口播字幕到可编辑剪映草稿的四步流程</text>
+
+  <text x="1152" y="52" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, monospace" font-size="11.5" fill="#94A3B8">SITE: commons.wikimedia.org</text>
+  <text x="1152" y="70" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, monospace" font-size="11.5" fill="#94A3B8">LICENSE: Public domain / CC0 (&lt;= 65 MB)</text>
+  <text x="1152" y="88" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, monospace" font-size="11.5" fill="#38BDF8">DRAFT: Monica-423/jianying-editing-suite</text>
+  <line x1="48" y1="104" x2="1152" y2="104" stroke="#334155" stroke-width="1"/>
+
+  
+  <!-- Stage 1 -->
+  <rect x="48" y="122" width="248" height="224" fill="#0F172A" stroke="#F8FAFC" stroke-width="1.4"/>
+  
+  <rect x="64" y="138" width="78" height="22" fill="#E2E8F0"/>
+  <text x="103" y="153" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, monospace" font-size="11" font-weight="700" fill="#0B1120">01 // 选镜</text>
+  <text x="64" y="188" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="17" font-weight="800" fill="#F8FAFC">字幕解析与预演</text>
+  <line x1="64" y1="202" x2="280" y2="202" stroke="#334155" stroke-width="1"/>
+  <text x="64" y="228" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="13.5" fill="#CBD5E1">在网页或 Agent 中为关键句</text>
+  <text x="64" y="250" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="13.5" fill="#CBD5E1">填写 2–6 个英文实体词，先用</text>
+  <text x="64" y="272" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="13.5" fill="#CBD5E1">--dry-run 核对时间窗不耗额度</text>
+  <rect x="64" y="296" width="216" height="32" fill="#131D31" stroke="#334155" stroke-width="1"/>
+  <text x="172" y="317" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, monospace" font-size="11.5" font-weight="600" fill="#38BDF8">shots.json + --dry-run</text>
+
+  <!-- Stage 2 -->
+  <rect x="324" y="122" width="248" height="224" fill="#2A1508" stroke="#F97316" stroke-width="2.2"/>
+  
+  <g stroke="#F97316" stroke-width="2.4" fill="none" stroke-linecap="square">
+    <path d="M324 134 V122 H336"/>
+    <path d="M560 122 H572 V134"/>
+    <path d="M324 334 V346 H336"/>
+    <path d="M560 346 H572 V334"/>
+  </g>
+  <rect x="340" y="138" width="78" height="22" fill="#F97316"/>
+  <text x="379" y="153" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, monospace" font-size="11" font-weight="700" fill="#FFFFFF">02 // 检索</text>
+  <text x="340" y="188" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="17" font-weight="800" fill="#F97316">元宝搜索与许可核验</text>
+  <line x1="340" y1="202" x2="556" y2="202" stroke="#9A3412" stroke-width="1"/>
+  <text x="340" y="228" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="13.5" fill="#CBD5E1">限定 commons.wikimedia.org</text>
+  <text x="340" y="250" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="13.5" fill="#CBD5E1">召回并按实体词打分；直连原站</text>
+  <text x="340" y="272" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="13.5" fill="#CBD5E1">只放行公版 / CC0 并按哈希去重</text>
+  <rect x="340" y="296" width="216" height="32" fill="#131D31" stroke="#9A3412" stroke-width="1"/>
+  <text x="448" y="317" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, monospace" font-size="11.5" font-weight="600" fill="#F97316">SearchPro + SHA-256</text>
+
+  <!-- Stage 3 -->
+  <rect x="600" y="122" width="248" height="224" fill="#0F172A" stroke="#F8FAFC" stroke-width="1.4"/>
+  
+  <rect x="616" y="138" width="78" height="22" fill="#E2E8F0"/>
+  <text x="655" y="153" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, monospace" font-size="11" font-weight="700" fill="#0B1120">03 // 合成</text>
+  <text x="616" y="188" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="17" font-weight="800" fill="#F8FAFC">节拍排版与预览</text>
+  <line x1="616" y1="202" x2="832" y2="202" stroke="#334155" stroke-width="1"/>
+  <text x="616" y="228" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="13.5" fill="#CBD5E1">前 3s 留白、单镜 2–5s、间隔</text>
+  <text x="616" y="250" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="13.5" fill="#CBD5E1">≥ 1.5s、覆盖 ≤ 55%；自动静音</text>
+  <text x="616" y="272" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="13.5" fill="#CBD5E1">并统一 720p 渲染 preview.mp4</text>
+  <rect x="616" y="296" width="216" height="32" fill="#131D31" stroke="#334155" stroke-width="1"/>
+  <text x="724" y="317" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, monospace" font-size="11.5" font-weight="600" fill="#38BDF8">preview.mp4 + plan.json</text>
+
+  <!-- Stage 4 -->
+  <rect x="876" y="122" width="248" height="224" fill="#0F172A" stroke="#F8FAFC" stroke-width="1.4"/>
+  
+  <rect x="892" y="138" width="78" height="22" fill="#E2E8F0"/>
+  <text x="931" y="153" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, monospace" font-size="11" font-weight="700" fill="#0B1120">04 // 草稿</text>
+  <text x="892" y="188" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="17" font-weight="800" fill="#F8FAFC">剪映套件三轨输出</text>
+  <line x1="892" y1="202" x2="1108" y2="202" stroke="#334155" stroke-width="1"/>
+  <text x="892" y="228" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="13.5" fill="#CBD5E1">交由上游 jianying-editing-suite</text>
+  <text x="892" y="250" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="13.5" fill="#CBD5E1">按 plan.json v2 原生构建并读回</text>
+  <text x="892" y="272" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="13.5" fill="#CBD5E1">校验，加 --register 登记剪映首页</text>
+  <rect x="892" y="296" width="216" height="32" fill="#131D31" stroke="#334155" stroke-width="1"/>
+  <text x="1000" y="317" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, monospace" font-size="11.5" font-weight="600" fill="#38BDF8">create -&gt; validate -&gt; home</text>
+
+  <!-- Lower audit & deliverables corridor (clear gap below cards: y=384..440) -->
+  <rect x="48" y="384" width="1076" height="54" fill="#0F1B2E" stroke="#38BDF8" stroke-width="1.4"/>
+  <rect x="64" y="399" width="96" height="24" fill="#38BDF8"/>
+  <text x="112" y="415" text-anchor="middle" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, monospace" font-size="11" font-weight="700" fill="#FFFFFF">可核查产物</text>
+  <text x="178" y="416" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#F8FAFC">sources.json（每镜出处与哈希）· search.json（跳过记录）· manifest.json（覆盖率）· draft-receipt.json（剪映登记回执）</text>
+
+  <!-- All routing lines LAST (highest z-order, strictly inside clean corridors) -->
+  <line x1="296" y1="234" x2="321" y2="234" stroke="#F97316" stroke-width="2" marker-end="url(#arr-sig)"/>
+  <line x1="572" y1="234" x2="597" y2="234" stroke="#F97316" stroke-width="2" marker-end="url(#arr-sig)"/>
+  <line x1="848" y1="234" x2="873" y2="234" stroke="#F8FAFC" stroke-width="1.6" marker-end="url(#arr-ink)"/>
+  <path d="M448 346 V381" fill="none" stroke="#38BDF8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-rail)"/>
+  <path d="M1000 346 V381" fill="none" stroke="#38BDF8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-rail)"/>
+</svg>

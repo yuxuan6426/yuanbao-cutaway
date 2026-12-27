@@ -1,0 +1,2413 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cutaway · 口播视频配画与剪映草稿工具</title>
+  <meta name="description" content="读取口播视频与 UTF-8 SRT 字幕，调用腾讯元宝 SearchPro 检索 Wikimedia Commons 公共领域与 CC0 素材，生成预览视频并配合剪映套件输出可编辑三轨草稿。">
+  <meta property="og:title" content="Cutaway · 让画面跟上你的口播">
+  <meta property="og:description" content="元宝 SearchPro 公共素材检索 + 剪映剪辑技能套件 11.9 / 12.1 原生三轨草稿。">
+  <meta property="og:image" content="poster.jpg">
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-soft: #f4f7fe;
+      --bg-tint: #f7faff;
+      --bg-elev: #f2f5fa;
+      --brand: #006eff;
+      --brand-hover: #0052d9;
+      --brand-soft: #2f80ff;
+      --brand-2: #00b7ff;
+      --green: #00b42a;
+      --green-bg: rgba(0, 180, 42, 0.11);
+      --amber: #d97706;
+      --grad-brand: linear-gradient(135deg, #2f80ff 0%, #006eff 52%, #0052d9 100%);
+      --grad-cyan: linear-gradient(135deg, #006eff 0%, #00b7ff 100%);
+      --text: #1f2329;
+      --text-soft: #4e5969;
+      --text-dim: #86909c;
+      --border: rgba(0, 20, 60, 0.075);
+      --border-strong: rgba(0, 40, 120, 0.14);
+      --shadow-sm: 0 4px 18px rgba(0, 45, 130, 0.06);
+      --shadow: 0 14px 44px rgba(0, 58, 160, 0.09);
+      --shadow-float: 0 18px 48px rgba(0, 110, 255, 0.13);
+      --maxw: 1200px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "SF Mono", "JetBrains Mono", Consolas, Menlo, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; overflow-x: clip; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.65;
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+    }
+    img, svg, video { max-width: 100%; display: block; }
+    a { color: var(--brand); text-decoration: none; }
+    button, input { font: inherit; }
+
+    .container {
+      width: 100%;
+      max-width: var(--maxw);
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+    .min0 { min-width: 0; }
+
+    /* ===== 1. Sticky Frosted Navbar ===== */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      height: 66px;
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: saturate(165%) blur(18px);
+      -webkit-backdrop-filter: saturate(165%) blur(18px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      flex-shrink: 0;
+    }
+    .brand-orb {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: var(--grad-brand);
+      box-shadow: 0 6px 16px rgba(0, 110, 255, 0.26);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .brand-chip {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--brand);
+      background: rgba(0, 110, 255, 0.08);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: auto;
+    }
+    .nav-links a {
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--text-soft);
+      padding: 8px 14px;
+      border-radius: 9px;
+      transition: background 0.18s ease, color 0.18s ease;
+      white-space: nowrap;
+    }
+    .nav-links a:hover, .nav-links a.active {
+      background: rgba(0, 110, 255, 0.07);
+      color: var(--brand);
+    }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .lang-btn {
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--text-soft);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .lang-btn:hover { border-color: var(--brand); color: var(--brand); }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--grad-brand);
+      color: #ffffff;
+      border: 0;
+      border-radius: 8px;
+      padding: 13px 28px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(0, 110, 255, 0.25);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 26px rgba(0, 110, 255, 0.34);
+      filter: brightness(1.03);
+    }
+    .btn-primary.btn-sm { padding: 8px 18px; font-size: 14px; }
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: #ffffff;
+      color: var(--brand);
+      border: 1px solid rgba(0, 110, 255, 0.3);
+      border-radius: 8px;
+      padding: 13px 28px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.18s, border-color 0.18s, transform 0.18s;
+      white-space: nowrap;
+    }
+    .btn-outline:hover {
+      background: rgba(0, 110, 255, 0.045);
+      border-color: var(--brand);
+      transform: translateY(-1px);
+    }
+    /* Soft Ice-Blue Pill CTA */
+    .btn-soft-blue {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #eef5ff;
+      color: var(--brand);
+      border: 1px solid rgba(0, 110, 255, 0.14);
+      border-radius: 10px;
+      padding: 11px 22px;
+      font-size: 14.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.18s, transform 0.18s, box-shadow 0.18s;
+    }
+    .btn-soft-blue:hover {
+      background: #e1eeff;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(0, 110, 255, 0.12);
+    }
+    .menu-toggle {
+      display: none;
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text);
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .mobile-drawer {
+      display: none;
+      position: fixed;
+      inset: 66px 0 auto 0;
+      z-index: 99;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-strong);
+      box-shadow: var(--shadow);
+      padding: 14px 16px 18px;
+    }
+    .mobile-drawer.open { display: block; }
+    .mobile-drawer-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .mobile-drawer-grid a {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg-soft);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    /* ===== 2. Hero Banner ===== */
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg, #f3f7ff 0%, #fafcff 56%, #ffffff 100%);
+      padding: 82px 0 68px;
+      text-align: center;
+    }
+    .hero::before, .hero::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .hero::before {
+      width: 620px; height: 620px;
+      left: -180px; top: -220px;
+      background: radial-gradient(circle, rgba(0, 110, 255, 0.08) 0%, transparent 68%);
+    }
+    .hero::after {
+      width: 580px; height: 580px;
+      right: -160px; top: -150px;
+      background: radial-gradient(circle, rgba(0, 183, 255, 0.075) 0%, transparent 68%);
+    }
+    .hero-mesh {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.5;
+      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.3) 65%, transparent 100%);
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.3) 65%, transparent 100%);
+    }
+    .hero-mesh svg { width: 100%; height: 100%; object-fit: cover; }
+    .hero-inner {
+      position: relative;
+      z-index: 2;
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    .hero h1 {
+      margin: 0 0 20px;
+      font-size: clamp(38px, 6vw, 64px);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -1.4px;
+      background: var(--grad-brand);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero-sub {
+      margin: 0 auto 32px;
+      max-width: 660px;
+      font-size: clamp(16px, 2vw, 20px);
+      line-height: 1.72;
+      color: var(--text-soft);
+    }
+    .desc-line { display: block; }
+    .hero-actions {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .hero-stats {
+      margin: 54px auto 0;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 24px;
+      max-width: 820px;
+    }
+    .stat-val {
+      font-size: clamp(26px, 3.2vw, 36px);
+      font-weight: 800;
+      line-height: 1.15;
+      background: var(--grad-brand);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-label {
+      margin-top: 6px;
+      font-size: 13.5px;
+      color: var(--text-dim);
+    }
+
+    /* ===== 3. Notice Pill Marquee (Zero-clip mobile ticker) ===== */
+    .notice-sec { padding: 4px 0 38px; }
+    .notice-bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-radius: 100px;
+      padding: 10px 22px;
+      box-shadow: var(--shadow-sm);
+    }
+    .notice-pill {
+      flex-shrink: 0;
+      background: var(--grad-cyan);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+    .notice-viewport {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 calc(100% - 36px), transparent 100%);
+      mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 calc(100% - 36px), transparent 100%);
+    }
+    .notice-track {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      width: max-content;
+      animation: marquee 30s linear infinite;
+    }
+    .notice-bar:hover .notice-track { animation-play-state: paused; }
+    .notice-item {
+      font-size: 13.5px;
+      color: var(--text-soft);
+      padding: 4px 13px;
+      border-radius: 999px;
+      white-space: nowrap;
+      background: #f6f9ff;
+    }
+    .notice-item.hl {
+      background: rgba(0, 110, 255, 0.085);
+      color: var(--brand);
+      font-weight: 600;
+    }
+    .notice-mobile { display: none; }
+    @keyframes marquee {
+      from { transform: translateX(0); }
+      to { transform: translateX(-50%); }
+    }
+
+    /* ===== Shared Airy Section Headers ===== */
+    .sec { padding: 88px 0; }
+    .eyebrow {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--brand);
+      margin-bottom: 8px;
+    }
+    .sec-title {
+      margin: 0 0 12px;
+      font-size: clamp(28px, 3.6vw, 40px);
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: -0.7px;
+      color: var(--text);
+    }
+    .sec-title span { color: var(--brand); }
+    .sec-desc {
+      margin: 0;
+      font-size: 15.5px;
+      color: var(--text-soft);
+      max-width: 720px;
+    }
+
+    /* ===== 4. Live 29s Demo Studio (Effortless White Glass Surface) ===== */
+    .studio-sec { padding: 10px 0 84px; }
+    .studio-wrap {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: 0 22px 64px rgba(0, 56, 155, 0.08);
+      padding: 28px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+      gap: 30px;
+      align-items: start;
+    }
+    .video-frame {
+      border-radius: 14px;
+      overflow: hidden;
+      background: #07162d;
+      box-shadow: 0 12px 32px rgba(7, 22, 45, 0.16);
+    }
+    .video-frame video { width: 100%; aspect-ratio: 16 / 9; }
+    .scrubber {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: #f6f9ff;
+    }
+    .scrub-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--text-soft);
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .scrub-clock {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--brand);
+      font-variant-numeric: tabular-nums;
+    }
+    .rail-row {
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr);
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .rail-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+    .rail-track {
+      position: relative;
+      height: 28px;
+      border-radius: 8px;
+      background: #e8f0fe;
+      overflow: hidden;
+    }
+    .rail-track.main-lane {
+      background: linear-gradient(90deg, #1b365d 0%, #244a7e 100%);
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+    }
+    .rail-track.broll-lane button {
+      position: absolute;
+      top: 3px; bottom: 3px;
+      border: 0;
+      border-radius: 6px;
+      background: #c7e0ff;
+      color: #004bb5;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+    .rail-track.broll-lane button:hover { background: #a2cbff; }
+    .rail-track.broll-lane button.on {
+      background: var(--brand);
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(0, 110, 255, 0.32);
+    }
+    .playhead {
+      position: absolute;
+      top: 0; bottom: 0; left: 0;
+      width: 2px;
+      background: var(--brand);
+      pointer-events: none;
+      z-index: 4;
+    }
+    .sub-strip {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13.5px;
+      color: var(--text);
+      padding-top: 8px;
+      border-top: 1px solid rgba(0, 40, 120, 0.06);
+    }
+    .sub-pill {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--brand);
+      background: rgba(0, 110, 255, 0.1);
+      padding: 2px 8px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .shot-aside-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .shot-aside-head h3 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.3px; }
+    .shot-stream { display: grid; }
+    .shot-entry {
+      position: relative;
+      padding: 15px 14px 15px 18px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      border-radius: 12px;
+      transition: background 0.18s ease;
+    }
+    .shot-entry:last-child { border-bottom: 0; }
+    .shot-entry::before {
+      content: "";
+      position: absolute;
+      left: 4px; top: 18px; bottom: 18px;
+      width: 3px;
+      border-radius: 3px;
+      background: transparent;
+      transition: background 0.18s ease;
+    }
+    .shot-entry:hover { background: #f8fbff; }
+    .shot-entry.on { background: #f2f7ff; }
+    .shot-entry.on::before { background: var(--brand); }
+    .shot-entry-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .shot-entry-title { font-size: 15px; font-weight: 700; color: var(--text); }
+    .shot-entry.on .shot-entry-title { color: var(--brand); }
+    .shot-entry-time {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--brand);
+      white-space: nowrap;
+    }
+    .shot-entry-q {
+      font-size: 13px;
+      color: var(--text-soft);
+      margin: 4px 0 6px;
+    }
+    .shot-entry-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      flex-wrap: wrap;
+    }
+    .tag-pd {
+      color: var(--green);
+      background: var(--green-bg);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .studio-caption {
+      margin-top: 14px;
+      font-size: 12.5px;
+      color: var(--text-dim);
+      line-height: 1.6;
+    }
+
+    /* ===== 5. Product Overview ===== */
+    .overview-sec {
+      background: linear-gradient(180deg, #f8fbff 0%, #ffffff 34%, #ffffff 100%);
+      border-top: 1px solid var(--border);
+    }
+    .band { margin-top: 48px; }
+    .band + .band {
+      margin-top: 76px;
+      padding-top: 56px;
+      border-top: 1px solid var(--border);
+    }
+    .band-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .band-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      flex-wrap: wrap;
+    }
+    .blue-bar {
+      width: 4px;
+      height: 22px;
+      border-radius: 4px;
+      background: var(--brand);
+      flex-shrink: 0;
+    }
+    .band-title-wrap h3 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.4px; }
+    .band-en { font-size: 14px; font-weight: 600; color: var(--brand); opacity: 0.86; }
+    .band-slogan { font-size: 17px; font-weight: 700; color: var(--brand); }
+    .band-intro {
+      margin: 0 0 28px;
+      font-size: 15px;
+      color: var(--text-soft);
+      max-width: 820px;
+    }
+
+    /* Band A: Constellation Canvas + Floating Detail Card */
+    .constellation-stage {
+      position: relative;
+      padding: 20px 0 12px;
+      margin-bottom: 24px;
+      background-image: radial-gradient(rgba(0, 110, 255, 0.085) 1px, transparent 1px);
+      background-size: 24px 24px;
+      border-radius: 20px;
+    }
+    .constellation-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.95fr);
+      gap: 24px;
+      align-items: center;
+    }
+    .constellation-svg {
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+    .c-node { cursor: pointer; outline: none; }
+    .c-node:focus { outline: none; }
+    .c-node:focus-visible .tile { stroke: #0052d9; stroke-width: 2.4; }
+    .c-node .tile {
+      fill: #ffffff;
+      stroke: rgba(0, 110, 255, 0.16);
+      stroke-width: 1.4;
+      filter: drop-shadow(0 6px 14px rgba(0, 60, 160, 0.08));
+      transition: fill 0.18s, stroke 0.18s;
+    }
+    .c-node .glyph {
+      fill: var(--brand);
+      font-size: 16px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+    .c-node .lbl {
+      fill: var(--text-soft);
+      font-size: 12px;
+      font-weight: 600;
+      pointer-events: none;
+    }
+    .c-node:hover .tile, .c-node.active .tile {
+      fill: #006eff;
+      stroke: #0052d9;
+      filter: drop-shadow(0 10px 22px rgba(0, 110, 255, 0.28));
+    }
+    .c-node:hover .glyph, .c-node.active .glyph { fill: #ffffff; }
+    .c-node:hover .lbl, .c-node.active .lbl { fill: var(--brand); font-weight: 700; }
+
+    /* Floating Detail Card */
+    .glass-pop {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(0, 110, 255, 0.22);
+      border-radius: 16px;
+      padding: 22px 24px;
+      box-shadow: var(--shadow-float);
+      min-width: 0;
+    }
+    .glass-pop-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--brand);
+      font-size: 16px;
+      font-weight: 800;
+      margin-bottom: 14px;
+    }
+    .glass-pop-item + .glass-pop-item {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(0, 40, 120, 0.07);
+    }
+    .glass-pop-item strong {
+      display: block;
+      font-size: 14.5px;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .glass-pop-item p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-soft);
+      line-height: 1.6;
+    }
+
+    /* Band B: Two-Column Workflow Row */
+    .agent-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.28fr);
+      gap: 44px;
+      align-items: start;
+      margin-bottom: 28px;
+    }
+    .sub-kicker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+    .sub-kicker .mini-bar {
+      width: 3px; height: 15px;
+      border-radius: 3px;
+      background: var(--brand);
+    }
+    .sub-kicker strong { font-size: 16px; font-weight: 800; color: var(--text); }
+    .sub-kicker span {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--brand);
+      letter-spacing: 0.6px;
+    }
+
+    /* Left: Unboxed 4-Column Green-Check Grid */
+    .check-cols {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .check-col h4 {
+      margin: 0 0 12px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .check-col ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 10px;
+    }
+    .check-col li {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      color: var(--text-soft);
+    }
+    .chk-dot {
+      width: 17px; height: 17px;
+      border-radius: 50%;
+      background: var(--green-bg);
+      color: var(--green);
+      display: inline-grid;
+      place-items: center;
+      font-size: 10.5px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    /* Right: Horizontal 3-Step Pipeline with Top Circle Rail + Giant Watermark 01 02 03! */
+    .pipe-rail {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-bottom: 14px;
+    }
+    .pipe-rail::before {
+      content: "";
+      position: absolute;
+      left: 16%; right: 16%; top: 50%;
+      height: 1.5px;
+      background: rgba(0, 110, 255, 0.28);
+      transform: translateY(-50%);
+    }
+    .rail-node {
+      justify-self: center;
+      width: 11px; height: 11px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--brand);
+      position: relative;
+      z-index: 2;
+    }
+    .pipe-cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      position: relative;
+    }
+    .pipe-card {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg, #eff6ff 0%, #f9fbff 100%);
+      border: 1px solid rgba(0, 110, 255, 0.13);
+      border-top: 2px solid rgba(0, 110, 255, 0.45);
+      border-radius: 14px;
+      padding: 18px 16px 20px;
+      min-width: 0;
+    }
+    .pipe-wm {
+      position: absolute;
+      top: 10px; right: 14px;
+      font-family: var(--font-sans);
+      font-size: 22px;
+      font-weight: 800;
+      font-style: italic;
+      color: rgba(0, 110, 255, 0.16);
+      line-height: 1;
+      pointer-events: none;
+    }
+    .pipe-card h4 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+      padding-right: 28px;
+    }
+    .pipe-card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-soft);
+      line-height: 1.62;
+    }
+    .band-ctas {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* ===== 6. Dark Navy Horizontal Carousel ===== */
+    .dark-cases {
+      position: relative;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(0, 110, 255, 0.22) 0%, transparent 45%),
+        radial-gradient(circle at 82% 78%, rgba(0, 183, 255, 0.14) 0%, transparent 48%),
+        linear-gradient(135deg, #091222 0%, #0d1d38 52%, #091222 100%);
+      color: #ffffff;
+      padding: 82px 0 74px;
+      overflow: hidden;
+    }
+    .dark-head {
+      text-align: center;
+      max-width: 780px;
+      margin: 0 auto 44px;
+    }
+    .dark-head .eyebrow { color: #8ab9ff; }
+    .dark-head h2 {
+      margin: 0 0 14px;
+      font-size: clamp(28px, 3.8vw, 42px);
+      font-weight: 800;
+      letter-spacing: -0.6px;
+      color: #ffffff;
+    }
+    .dark-head p {
+      margin: 0;
+      font-size: 15.5px;
+      color: rgba(255, 255, 255, 0.78);
+      line-height: 1.72;
+    }
+    .carousel-mask {
+      overflow: hidden;
+      -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 88%, transparent 100%);
+      mask-image: linear-gradient(90deg, #000 0%, #000 88%, transparent 100%);
+      padding: 6px 0 14px;
+    }
+    .carousel-track {
+      display: flex;
+      gap: 18px;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .c-card {
+      flex: 0 0 282px;
+      background: #ffffff;
+      color: var(--text);
+      border-radius: 15px;
+      padding: 22px 22px 20px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .c-card-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .c-ico {
+      width: 38px; height: 38px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .ico-mars { background: linear-gradient(135deg, #fb923c, #c2410c); }
+    .ico-jup { background: linear-gradient(135deg, #3b82f6, #0052d9); }
+    .ico-sat { background: linear-gradient(135deg, #8b5cf6, #4f46e5); }
+    .ico-jy { background: linear-gradient(135deg, #10b981, #047857); }
+    .ico-ai { background: linear-gradient(135deg, #06b6d4, #0284c7); }
+    .c-card h3 { margin: 0; font-size: 16px; font-weight: 800; color: var(--text); }
+    .c-sub { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+    .c-card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-soft);
+      line-height: 1.66;
+    }
+    .c-card-foot {
+      margin-top: auto;
+      padding-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .c-jump {
+      border: 0;
+      background: rgba(0, 110, 255, 0.08);
+      color: var(--brand);
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .c-jump:hover { background: var(--brand); color: #ffffff; }
+    .carousel-ctrl {
+      margin-top: 22px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .ctrl-btn {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.42);
+      color: #ffffff;
+      font-size: 18px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.16s, border-color 0.16s;
+    }
+    .ctrl-btn:hover { background: rgba(0, 110, 255, 0.72); border-color: transparent; }
+    .ctrl-hint {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.65);
+      margin-left: 4px;
+    }
+
+    /* ===== 7. Airy Local SRT Editor ===== */
+    .editor-panel {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      padding: 26px 28px;
+      margin-top: 30px;
+    }
+    .ed-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .ed-btns { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .upload-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px dashed rgba(0, 110, 255, 0.42);
+      background: #f5f9ff;
+      color: var(--brand);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .upload-pill input { display: none; }
+    .budget-pill {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #f5f8ff;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      color: var(--text-soft);
+      font-weight: 600;
+    }
+    .budget-meter {
+      width: 106px; height: 7px;
+      border-radius: 999px;
+      background: #dde8fa;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .budget-fill {
+      height: 100%; width: 0%;
+      background: var(--grad-cyan);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .budget-fill.warn { background: var(--amber); }
+    .ed-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text-dim);
+      margin-bottom: 10px;
+    }
+    .cue-list { display: grid; }
+    .cue-row {
+      display: grid;
+      grid-template-columns: 36px 86px minmax(0, 1fr) minmax(200px, 290px) 136px;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border);
+      min-width: 0;
+    }
+    .cue-row:last-child { border-bottom: 0; }
+    .cue-row.hit { background: #f8fbff; border-radius: 10px; }
+    .cue-no {
+      width: 28px; height: 28px;
+      border-radius: 8px;
+      background: var(--bg-elev);
+      color: var(--text-soft);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+    .cue-row.hit .cue-no { background: rgba(0, 110, 255, 0.12); color: var(--brand); }
+    .cue-t {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+    .cue-txt { font-size: 14px; color: var(--text); word-break: break-word; }
+    .cue-in {
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 13.5px;
+      background: #ffffff;
+      color: var(--text);
+      transition: border-color 0.16s, box-shadow 0.16s;
+    }
+    .cue-in:focus {
+      outline: none;
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(0, 110, 255, 0.11);
+    }
+    .cue-state {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .cue-state.ok { background: var(--green-bg); color: var(--green); }
+    .cue-state.skip { background: var(--bg-elev); color: var(--text-dim); }
+    .cue-state.warn { background: rgba(217, 119, 6, 0.12); color: var(--amber); }
+
+    .cmd-strip {
+      margin-top: 18px;
+      background: #0d1b33;
+      color: #dbeafe;
+      border-radius: 12px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .cmd-strip code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: #93c5fd;
+      word-break: break-all;
+    }
+    .cmd-copy {
+      border: 1px solid rgba(147, 197, 253, 0.35);
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      padding: 6px 13px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .cmd-copy:hover { background: var(--brand); border-color: transparent; }
+
+    /* ===== 8. Quick Start 4-Step Grid ===== */
+    .qs-sec { border-top: 1px solid var(--border); }
+    .steps-4 {
+      margin-top: 34px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .q-step {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 26px 22px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+    .q-num {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      background: var(--grad-brand);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 14px rgba(0, 110, 255, 0.22);
+    }
+    .q-step h3 { margin: 4px 0 0; font-size: 17px; font-weight: 800; }
+    .q-step p { margin: 0; font-size: 13.5px; color: var(--text-soft); }
+    .q-code {
+      margin-top: auto;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      background: var(--bg-soft);
+      color: #0b3c88;
+      padding: 8px 10px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* ===== 9. Soft Light Footer (Even 4-Col Grid -> Zero Mobile Orphan) ===== */
+    .footer {
+      background: var(--bg-soft);
+      border-top: 1px solid var(--border);
+      padding: 58px 0 36px;
+    }
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.5fr repeat(4, minmax(0, 1fr));
+      gap: 24px;
+      margin-bottom: 36px;
+    }
+    .footer-brand p {
+      margin: 12px 0 0;
+      font-size: 13.5px;
+      color: var(--text-dim);
+      max-width: 290px;
+    }
+    .footer-col h4 { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--text); }
+    .footer-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .footer-col a { font-size: 13.5px; color: var(--text-dim); transition: color 0.15s; }
+    .footer-col a:hover { color: var(--brand); }
+    .footer-bottom {
+      border-top: 1px solid var(--border);
+      padding-top: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+
+    /* ===== Responsive & Strict 390px Narrow-Screen Optimization ===== */
+    @media (max-width: 1080px) {
+      .studio-wrap { grid-template-columns: 1fr; }
+      .constellation-grid { grid-template-columns: 1fr; }
+      .agent-split { grid-template-columns: 1fr; gap: 32px; }
+      .steps-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cue-row {
+        grid-template-columns: 32px 1fr auto;
+        gap: 8px 10px;
+      }
+      .cue-txt, .cue-in { grid-column: 1 / -1; }
+      .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .footer-brand { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 860px) {
+      .nav-links, .brand-chip { display: none; }
+      .menu-toggle { display: inline-flex; }
+      .check-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+      .pipe-rail { display: none; }
+      .pipe-cards { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      .container { padding: 0 16px; }
+      .nav { height: 60px; }
+      .mobile-drawer { top: 60px; }
+      .nav-inner { gap: 10px; }
+      .brand { font-size: 17px; }
+      .btn-primary.btn-sm { padding: 7px 13px; font-size: 13px; }
+      .hero { padding: 50px 0 42px; }
+      .hero-sub { font-size: 15.5px; line-height: 1.66; }
+      /* Natural line wrapping on narrow mobile screens */
+      .desc-line { display: inline; }
+      .desc-line + .desc-line::before { content: "，"; }
+      html[lang="en"] .desc-line + .desc-line::before { content: " "; }
+      .hero-actions { flex-direction: column; width: 100%; }
+      .hero-actions a { width: 100%; }
+      .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; margin-top: 34px; }
+
+      /* Full-width wrapped ticker on narrow mobile screens */
+      .notice-bar { display: none; }
+      .notice-mobile {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        background: #ffffff;
+        border: 1px solid var(--border-strong);
+        border-radius: 14px;
+        padding: 12px 14px;
+        box-shadow: var(--shadow-sm);
+      }
+      .notice-m-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .notice-m-txt { font-size: 13.5px; line-height: 1.5; color: var(--text); font-weight: 500; }
+      .notice-dots { display: flex; gap: 6px; }
+      .notice-dots button {
+        width: 8px; height: 8px;
+        border-radius: 999px;
+        border: 0; padding: 0;
+        background: #cbd8ef;
+        cursor: pointer;
+      }
+      .notice-dots button.active { width: 20px; background: var(--brand); }
+
+      .sec { padding: 56px 0; }
+      .studio-sec { padding: 6px 0 54px; }
+      .studio-wrap, .editor-panel { padding: 16px; border-radius: 16px; }
+      .rail-row { grid-template-columns: 52px minmax(0, 1fr); gap: 8px; }
+      .band-head { gap: 6px; }
+      .band-title-wrap h3 { font-size: 20px; }
+      .band-slogan { font-size: 14.5px; }
+      .constellation-stage { padding: 14px 10px 8px; }
+      .glass-pop { padding: 18px 16px; }
+
+      /* Mobile dark carousel: clean native touch scroll-snap, zero clipped overflow */
+      .carousel-mask {
+        -webkit-mask-image: none;
+        mask-image: none;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 10px;
+      }
+      .carousel-track { transform: none !important; }
+      .c-card { flex: 0 0 84%; scroll-snap-align: start; padding: 18px; }
+      .carousel-ctrl { display: none; }
+
+      .steps-4 { grid-template-columns: 1fr; }
+      .ed-btns { width: 100%; }
+      .ed-btns > * { flex: 1 1 auto; justify-content: center; }
+      .budget-pill { width: 100%; justify-content: space-between; }
+      .footer { padding: 42px 0 28px; }
+      .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Sticky Frosted Navbar -->
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#hero" aria-label="Cutaway">
+        <span class="brand-orb" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+            <rect x="2.5" y="4.5" width="19" height="15" rx="3.5" stroke="#fff" stroke-width="2"/>
+            <path d="M10 9.2L15.6 12L10 14.8V9.2Z" fill="#fff"/>
+          </svg>
+        </span>
+        <span>Cutaway</span>
+        <span class="brand-chip" data-i18n="brandChip">元宝搜索 × 剪映 12.1</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#hero" class="active" data-i18n="navHome">首页</a>
+        <a href="#studio" data-i18n="navStudio">示例演示</a>
+        <a href="#overview" data-i18n="navOverview">产品概览</a>
+        <a href="#cases" data-i18n="navCases">示例素材</a>
+        <a href="#editor" data-i18n="navEditor">字幕选镜</a>
+        <a href="#quickstart" data-i18n="navQs">快速入门</a>
+      </nav>
+
+      <div class="nav-right">
+        <button id="langToggle" class="lang-btn" type="button">EN</button>
+        <a class="btn-primary btn-sm" href="https://github.com/yuxuan6426/yuanbao-cutaway" target="_blank" rel="noreferrer">GitHub ↗</a>
+        <button id="menuToggle" class="menu-toggle" type="button" aria-label="打开菜单" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
+    <div class="mobile-drawer-grid">
+      <a href="#hero" data-i18n="navHome">首页</a>
+      <a href="#studio" data-i18n="navStudio">示例演示</a>
+      <a href="#overview" data-i18n="navOverview">产品概览</a>
+      <a href="#cases" data-i18n="navCases">示例素材</a>
+      <a href="#editor" data-i18n="navEditor">字幕选镜</a>
+      <a href="#quickstart" data-i18n="navQs">快速入门</a>
+    </div>
+  </div>
+
+  <!-- 1. Hero Section -->
+  <section id="hero" class="hero">
+    <div class="hero-mesh" aria-hidden="true">
+      <svg viewBox="0 0 1440 520" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="meshLine" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#006eff" stop-opacity="0.34"/>
+            <stop offset="100%" stop-color="#00b7ff" stop-opacity="0.06"/>
+          </linearGradient>
+        </defs>
+        <g stroke="url(#meshLine)" stroke-width="1.2" fill="none">
+          <path d="M60 140 Q380 35 660 175 T1200 120 T1410 210"/>
+          <path d="M30 330 Q350 220 710 295 T1380 170"/>
+          <path d="M220 65 L470 235 L770 115 L1070 250 L1310 90"/>
+          <circle cx="220" cy="65" r="4" fill="#006eff" opacity="0.45"/>
+          <circle cx="470" cy="235" r="5" fill="#00b7ff" opacity="0.45"/>
+          <circle cx="770" cy="115" r="4" fill="#006eff" opacity="0.45"/>
+          <circle cx="1070" cy="250" r="5" fill="#00b7ff" opacity="0.45"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="container hero-inner">
+      <h1 data-i18n="heroTitle">让画面跟上你的口播</h1>
+      <p class="hero-sub">
+        <span class="desc-line" data-i18n="heroL1">读取字幕，通过腾讯元宝 SearchPro 检索 Wikimedia Commons 公共素材</span>
+        <span class="desc-line" data-i18n="heroL2">核对版权并生成预览视频，配合剪映套件输出可编辑的三轨草稿</span>
+      </p>
+      <div class="hero-actions">
+        <a class="btn-primary" href="#studio" data-i18n="heroBtn1">观看 29 秒示例</a>
+        <a class="btn-outline" href="#editor" data-i18n="heroBtn2">在线字幕选镜</a>
+      </div>
+
+      <div class="hero-stats">
+        <div>
+          <div class="stat-val">29s</div>
+          <div class="stat-label" data-i18n="st1">豆包配音完整示例</div>
+        </div>
+        <div>
+          <div class="stat-val">100%</div>
+          <div class="stat-label" data-i18n="st2">Public Domain / CC0</div>
+        </div>
+        <div>
+          <div class="stat-val">≤55%</div>
+          <div class="stat-label" data-i18n="st3">补画总占比上限</div>
+        </div>
+        <div>
+          <div class="stat-val">12.1</div>
+          <div class="stat-label" data-i18n="st4">支持剪映首页草稿</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Notice Marquee Pill (Desktop Marquee + Mobile Unclipped Ticker) -->
+  <div class="notice-sec">
+    <div class="container">
+      <div class="notice-bar" aria-label="Highlights">
+        <span class="notice-pill" data-i18n="noticeTag">最新动态</span>
+        <div class="notice-viewport">
+          <div class="notice-track" id="noticeTrack"></div>
+        </div>
+      </div>
+
+      <div class="notice-mobile" aria-label="Highlights Mobile">
+        <div class="notice-m-top">
+          <span class="notice-pill" data-i18n="noticeTag">最新动态</span>
+          <div class="notice-dots" id="noticeDots"></div>
+        </div>
+        <div class="notice-m-txt" id="noticeMobileTxt"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Airy 29s Live Studio -->
+  <section id="studio" class="studio-sec">
+    <div class="container">
+      <div class="studio-wrap">
+        <div class="min0">
+          <div class="video-frame">
+            <video id="demoVideo" controls playsinline preload="metadata" poster="poster.jpg" src="preview.mp4?v=120"></video>
+          </div>
+
+          <div class="scrubber">
+            <div class="scrub-top">
+              <strong data-i18n="scrubTitle">三轨同步时间轴（点击蓝块跳转切镜）</strong>
+              <span class="scrub-clock" id="playClock">00:00.00 / 00:29.00</span>
+            </div>
+            <div class="rail-row">
+              <span class="rail-lbl">B-roll</span>
+              <div class="rail-track broll-lane" id="brollLane">
+                <span class="playhead" id="phB"></span>
+              </div>
+            </div>
+            <div class="rail-row" style="margin-bottom:0">
+              <span class="rail-lbl">A-roll</span>
+              <div class="rail-track main-lane">
+                <span data-i18n="arollTxt">主轨音画 · 豆包 Seed TTS 2.0 词级对齐旁白</span>
+                <span class="playhead" id="phA"></span>
+              </div>
+            </div>
+            <div class="sub-strip">
+              <span class="sub-pill" data-i18n="subPill">当前口播</span>
+              <span id="liveSub">你见过火星上的峡谷吗？</span>
+            </div>
+          </div>
+        </div>
+
+        <aside class="min0">
+          <div class="eyebrow">LIVE DEMO / 01</div>
+          <div class="shot-aside-head">
+            <h3 data-i18n="demoName">行星肖像</h3>
+            <a href="sources.json" target="_blank" rel="noreferrer" style="font-size:13px;font-weight:600">sources.json ↗</a>
+          </div>
+          <div id="shotStream" class="shot-stream"></div>
+          <p class="studio-caption" data-i18n="studioNote">
+            3 段公共领域 NASA 实拍（2 张高清照片 + 1 段土星闪电视频），B-roll 自动静音，并已通过上游剪映剪辑技能套件在剪映专业版 12.1.0.15067 完成首页可见验收。
+          </p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Product Overview -->
+  <section id="overview" class="sec overview-sec">
+    <div class="container">
+      <div>
+        <div class="eyebrow">PRODUCT OVERVIEW</div>
+        <h2 class="sec-title"><span style="color:var(--text)" data-i18n="ov1">产品</span><span data-i18n="ov2">概览</span></h2>
+      </div>
+
+      <!-- Band A: Yuanbao SearchPro Constellation + Floating Glass Popover -->
+      <div class="band">
+        <div class="band-head">
+          <div class="band-title-wrap">
+            <span class="blue-bar" aria-hidden="true"></span>
+            <h3 data-i18n="bATitle">元宝搜索素材引擎</h3>
+            <span class="band-en">Tencent Yuanbao SearchPro</span>
+          </div>
+          <span class="band-slogan" data-i18n="bASlogan">让 AI 找得到，更信得过</span>
+        </div>
+        <p class="band-intro" data-i18n="bAIntro">
+          为口播视频而生：Cutaway 通过元宝 SearchPro 站内限定检索 Wikimedia Commons 公开素材页，将实体分词打分、版权元数据复核与 SHA-256 去重固化为确定性准入链路。
+        </p>
+
+        <div class="constellation-stage">
+          <div class="constellation-grid">
+            <div class="min0">
+              <svg class="constellation-svg" viewBox="0 0 660 320" role="img" aria-label="SearchPro Constellation">
+                <defs>
+                  <radialGradient id="hubHalo" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#006eff" stop-opacity="0.28"/>
+                    <stop offset="65%" stop-color="#00b7ff" stop-opacity="0.08"/>
+                    <stop offset="100%" stop-color="#00b7ff" stop-opacity="0"/>
+                  </radialGradient>
+                  <linearGradient id="orbFill" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#48a3ff"/>
+                    <stop offset="55%" stop-color="#006eff"/>
+                    <stop offset="100%" stop-color="#0052d9"/>
+                  </linearGradient>
+                </defs>
+                <!-- Soft Dotted Spokes -->
+                <g stroke="rgba(0,110,255,0.22)" stroke-width="1.35" stroke-dasharray="3.5 4.5" fill="none">
+                  <path d="M330 160 Q220 90 108 66"/>
+                  <path d="M330 160 Q235 125 198 122"/>
+                  <path d="M330 160 L82 174"/>
+                  <path d="M330 160 Q230 230 144 260"/>
+                  <path d="M330 160 Q435 85 538 66"/>
+                  <path d="M330 160 Q450 135 568 158"/>
+                  <path d="M330 160 Q445 235 524 258"/>
+                  <path d="M330 160 L330 50"/>
+                </g>
+                <!-- Central Luminous Halo + Orb -->
+                <circle cx="330" cy="160" r="106" fill="url(#hubHalo)"/>
+                <circle cx="330" cy="160" r="56" fill="rgba(0,110,255,0.1)"/>
+                <circle cx="330" cy="160" r="44" fill="url(#orbFill)"/>
+                <text x="330" y="156" text-anchor="middle" fill="#ffffff" font-size="14.5" font-weight="800">元宝搜索</text>
+                <text x="330" y="174" text-anchor="middle" fill="rgba(255,255,255,0.88)" font-size="11" font-weight="600">SearchPro</text>
+
+                <!-- Floating Icon-Tile Nodes (all inside 0..660!) -->
+                <g class="c-node active" data-key="entity" tabindex="0">
+                  <rect class="tile" x="86" y="34" width="44" height="44" rx="12"/>
+                  <text class="glyph" x="108" y="62" text-anchor="middle">✦</text>
+                  <text class="lbl" x="108" y="96" text-anchor="middle">英文关键词匹配</text>
+                </g>
+                <g class="c-node" data-key="site" tabindex="0">
+                  <rect class="tile" x="308" y="18" width="44" height="44" rx="12"/>
+                  <text class="glyph" x="330" y="46" text-anchor="middle">◎</text>
+                  <text class="lbl" x="330" y="79" text-anchor="middle">限定 Commons</text>
+                </g>
+                <g class="c-node" data-key="license" tabindex="0">
+                  <rect class="tile" x="516" y="34" width="44" height="44" rx="12"/>
+                  <text class="glyph" x="538" y="62" text-anchor="middle">✓</text>
+                  <text class="lbl" x="538" y="96" text-anchor="middle">版权核验</text>
+                </g>
+                <g class="c-node" data-key="rhythm" tabindex="0">
+                  <rect class="tile" x="60" y="152" width="44" height="44" rx="12"/>
+                  <text class="glyph" x="82" y="180" text-anchor="middle">⏱</text>
+                  <text class="lbl" x="82" y="214" text-anchor="middle">节拍与时长控制</text>
+                </g>
+                <g class="c-node" data-key="dedup" tabindex="0">
+                  <rect class="tile" x="546" y="136" width="44" height="44" rx="12"/>
+                  <text class="glyph" x="568" y="164" text-anchor="middle">#</text>
+                  <text class="lbl" x="568" y="198" text-anchor="middle">SHA-256 去重</text>
+                </g>
+                <g class="c-node" data-key="mute" tabindex="0">
+                  <rect class="tile" x="122" y="236" width="44" height="44" rx="12"/>
+                  <text class="glyph" x="144" y="264" text-anchor="middle">🔇</text>
+                  <text class="lbl" x="144" y="298" text-anchor="middle">视频自动静音</text>
+                </g>
+                <g class="c-node" data-key="jianying" tabindex="0">
+                  <rect class="tile" x="502" y="234" width="44" height="44" rx="12"/>
+                  <text class="glyph" x="524" y="262" text-anchor="middle">✂</text>
+                  <text class="lbl" x="524" y="296" text-anchor="middle">剪映 12.1 套件</text>
+                </g>
+              </svg>
+            </div>
+
+            <!-- Floating Detail Card -->
+            <div class="glass-pop" id="glassPop" aria-live="polite">
+              <div class="glass-pop-head">
+                <span aria-hidden="true">✦</span>
+                <span id="popHeading">英文关键词匹配</span>
+              </div>
+              <div class="glass-pop-item">
+                <strong id="popSub1">文件名与摘要打分</strong>
+                <p id="popTxt1">把中文口播提炼为 2–6 个英文具体名词（如探测器、天体与画面主体），按文件名匹配度优先排序。</p>
+              </div>
+              <div class="glass-pop-item">
+                <strong id="popSub2">实际修改对照</strong>
+                <p id="popTxt2">把 Voyager 1 Jupiter moons 改成 Voyager 1 Jupiter Io Europa 后，一次就找到了木卫一与木卫二同框的原图。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="band-ctas">
+          <a class="btn-soft-blue" href="#editor" data-i18n="ctaSearchApi">试用在线选镜 →</a>
+        </div>
+      </div>
+
+      <!-- Band B: Jianying Editing Suite Workflow -->
+      <div class="band">
+        <div class="band-head">
+          <div class="band-title-wrap">
+            <span class="blue-bar" aria-hidden="true"></span>
+            <h3 data-i18n="bBTitle">配合剪映套件生成草稿</h3>
+            <span class="band-en">Cutaway × Monica-423/jianying-editing-suite</span>
+          </div>
+          <span class="band-slogan" data-i18n="bBSlogan">一条命令，生成三轨草稿</span>
+        </div>
+        <p class="band-intro" data-i18n="bBIntro">
+          Cutaway 输出标准的 plan.json（schema_version: 2），交由上游开源项目 Monica-423/jianying-editing-suite（已支持 Windows 剪映专业版 11.9 与 12.1.0.15067）完成原生草稿构建、读回检查与首页登记。
+        </p>
+
+        <div class="agent-split">
+          <div class="min0">
+            <div class="sub-kicker">
+              <span class="mini-bar" aria-hidden="true"></span>
+              <strong data-i18n="adaptTitle">适用场景</strong>
+              <span data-i18n="adaptSub">从口播选镜到剪映精调</span>
+            </div>
+            <div class="check-cols">
+              <div class="check-col">
+                <h4 data-i18n="c1H">科普与教学</h4>
+                <ul>
+                  <li><span class="chk-dot">✓</span><span data-i18n="c1a">天文物理</span></li>
+                  <li><span class="chk-dot">✓</span><span data-i18n="c1b">历史资料</span></li>
+                  <li><span class="chk-dot">✓</span><span data-i18n="c1c">课程讲义</span></li>
+                </ul>
+              </div>
+              <div class="check-col">
+                <h4 data-i18n="c2H">节拍控制</h4>
+                <ul>
+                  <li><span class="chk-dot">✓</span><span data-i18n="c2a">前 3s 留白</span></li>
+                  <li><span class="chk-dot">✓</span><span data-i18n="c2b">单镜 2–5s</span></li>
+                  <li><span class="chk-dot">✓</span><span data-i18n="c2c">总占比 ≤55%</span></li>
+                </ul>
+              </div>
+              <div class="check-col">
+                <h4 data-i18n="c3H">剪映 12.1 套件</h4>
+                <ul>
+                  <li><span class="chk-dot">✓</span><span data-i18n="c3a">plan.json v2</span></li>
+                  <li><span class="chk-dot">✓</span><span data-i18n="c3b">原生读回检查</span></li>
+                  <li><span class="chk-dot">✓</span><span data-i18n="c3c">首页登记</span></li>
+                </ul>
+              </div>
+              <div class="check-col">
+                <h4 data-i18n="c4H">Agent 配合</h4>
+                <ul>
+                  <li><span class="chk-dot">✓</span><span data-i18n="c4a">SKILL.md</span></li>
+                  <li><span class="chk-dot">✓</span><span data-i18n="c4b">安装清单</span></li>
+                  <li><span class="chk-dot">✓</span><span data-i18n="c4c">16 项单测</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="min0">
+            <div class="sub-kicker">
+              <span class="mini-bar" aria-hidden="true"></span>
+              <strong data-i18n="pipeTitle">完整流程</strong>
+              <span>END-TO-END FLOW</span>
+            </div>
+            <div class="pipe-rail" aria-hidden="true">
+              <span class="rail-node"></span>
+              <span class="rail-node"></span>
+              <span class="rail-node"></span>
+            </div>
+            <div class="pipe-cards">
+              <article class="pipe-card">
+                <span class="pipe-wm" aria-hidden="true">01</span>
+                <h4 data-i18n="p1H">字幕选镜与预演</h4>
+                <p data-i18n="p1P">在网页或 Agent 中填好英文关键词，先运行 --dry-run 检查时间段和占比，不消耗搜索额度。</p>
+              </article>
+              <article class="pipe-card">
+                <span class="pipe-wm" aria-hidden="true">02</span>
+                <h4 data-i18n="p2H">元宝搜索与核验</h4>
+                <p data-i18n="p2P">限定 commons.wikimedia.org 找候选，回原站确认 Public domain / CC0 并按 SHA-256 去重。</p>
+              </article>
+              <article class="pipe-card">
+                <span class="pipe-wm" aria-hidden="true">03</span>
+                <h4 data-i18n="p3H">交由剪映套件出草稿</h4>
+                <p data-i18n="p3P">生成 preview.mp4 与 plan.json，调用剪映套件构建 12.1 原生草稿，加 --register 登记首页。</p>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <div class="band-ctas">
+          <a class="btn-soft-blue" href="https://github.com/Monica-423/jianying-editing-suite" target="_blank" rel="noreferrer" data-i18n="ctaSuite">查看上游剪映剪辑套件 →</a>
+          <a class="btn-soft-blue" href="https://github.com/yuxuan6426/yuanbao-cutaway/blob/main/INSTALL_PROMPT.md" target="_blank" rel="noreferrer" data-i18n="ctaInstall">查看安装与接入清单 →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Verified Shots & Upstream Suite Carousel -->
+  <section id="cases" class="dark-cases">
+    <div class="container">
+      <div class="dark-head">
+        <div class="eyebrow">EXAMPLES &amp; UPSTREAM</div>
+        <h2 data-i18n="casesTitle">示例素材与上游套件</h2>
+        <p data-i18n="casesDesc">文件名只能做初筛，最后还要看实际画面。这里列出《行星肖像》的三段 NASA 公共领域素材、关键词修改前后的对照，以及上游剪映套件的衔接方式。</p>
+      </div>
+
+      <div class="carousel-mask">
+        <div class="carousel-track" id="carouselTrack"></div>
+      </div>
+
+      <div class="carousel-ctrl">
+        <button id="prevSlide" class="ctrl-btn" type="button" aria-label="上一组">‹</button>
+        <button id="nextSlide" class="ctrl-btn" type="button" aria-label="下一组">›</button>
+        <span class="ctrl-hint" data-i18n="carouselHint">点击左右箭头查看全部 5 张卡片</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Local SRT Shot Editor -->
+  <section id="editor" class="sec">
+    <div class="container">
+      <div>
+        <div class="eyebrow">LOCAL SHOT EDITOR</div>
+        <h2 class="sec-title"><span style="color:var(--text)" data-i18n="ed1">在线字幕选镜与</span><span data-i18n="ed2">节拍检查</span></h2>
+        <p class="sec-desc" data-i18n="edDesc">打开本地 UTF-8 .srt 文件，给想配画的句子写英文关键词，页面会按 cutaway.py 同样规则估算覆盖比例并导出 shots.json。字幕只在本地浏览器处理，不会上传。</p>
+      </div>
+
+      <div class="editor-panel">
+        <div class="ed-bar">
+          <div class="ed-btns">
+            <label class="upload-pill">
+              <span data-i18n="edOpen">📂 打开本地 SRT</span>
+              <input id="srtFile" type="file" accept=".srt">
+            </label>
+            <button id="resetDemo" class="btn-outline" type="button" style="padding:8px 16px;font-size:14px" data-i18n="edReset">恢复示例字幕</button>
+            <button id="exportShots" class="btn-primary btn-sm" type="button" data-i18n="edExport">导出 shots.json</button>
+          </div>
+          <div class="budget-pill" aria-live="polite">
+            <span id="budgetText">预计入轨 3 镜 · 覆盖率 30.0% / 55%</span>
+            <div class="budget-meter"><div id="budgetFill" class="budget-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="ed-status">
+          <span id="editorStatus" data-i18n="edInit">已载入 29 秒《行星肖像》示例字幕，修改关键词即可看到实时节拍结果。</span>
+          <span class="tag-pd" data-i18n="edPriv">🔒 只在本地浏览器处理</span>
+        </div>
+
+        <div id="cueList" class="cue-list"></div>
+
+        <div class="cmd-strip">
+          <code id="cliCmd">python cutaway.py example.srt out-demo --shots shots.json --jianying-suite "$HOME/jianying-editing-suite" --draft-name "行星肖像"</code>
+          <button id="copyCli" class="cmd-copy" type="button" data-i18n="copyBtn">复制命令</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. Quick Start 4-Step Grid -->
+  <section id="quickstart" class="sec qs-sec">
+    <div class="container">
+      <div>
+        <div class="eyebrow">QUICK START</div>
+        <h2 class="sec-title"><span style="color:var(--text)" data-i18n="qs1">快速</span><span data-i18n="qs2">入门</span></h2>
+        <p class="sec-desc" data-i18n="qsDesc">四步完成环境准备，在本机跑通元宝 SearchPro 检索与剪映草稿生成。</p>
+      </div>
+
+      <div class="steps-4">
+        <article class="q-step">
+          <div class="q-num">1</div>
+          <h3 data-i18n="q1T">安装上游剪映套件</h3>
+          <p data-i18n="q1P">先部署 Monica-423/jianying-editing-suite 并通过 doctor 检查，用于构建和登记剪映 11.9 / 12.1 草稿。</p>
+          <div class="q-code">github.com/Monica-423/jianying-editing-suite</div>
+        </article>
+        <article class="q-step">
+          <div class="q-num">2</div>
+          <h3 data-i18n="q2T">安装 Cutaway 并测试</h3>
+          <p data-i18n="q2P">克隆本仓库，安装 pysubs2 与 requests，运行 16 项单元测试和 --dry-run 离线预演。</p>
+          <div class="q-code">pip install -r requirements.txt &amp;&amp; python -m unittest -v</div>
+        </article>
+        <article class="q-step">
+          <div class="q-num">3</div>
+          <h3 data-i18n="q3T">配置元宝 API Key</h3>
+          <p data-i18n="q3P">在腾讯云开通元宝搜索 SearchPro，把密钥放到环境变量中，并准备好 shots.json。</p>
+          <div class="q-code">export TENCENTCLOUD_WSA_APIKEY=...</div>
+        </article>
+        <article class="q-step">
+          <div class="q-num">4</div>
+          <h3 data-i18n="q4T">生成预览与剪映草稿</h3>
+          <p data-i18n="q4P">自动检索素材、核对版权、输出 preview.mp4 与 plan.json，再由剪映套件生成草稿并可选登记首页。</p>
+          <div class="q-code">python cutaway.py talk.srt out --video talk.mp4 --shots shots.json --register</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="#hero">
+            <span class="brand-orb" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                <rect x="2.5" y="4.5" width="19" height="15" rx="3.5" stroke="#fff" stroke-width="2"/>
+                <path d="M10 9.2L15.6 12L10 14.8V9.2Z" fill="#fff"/>
+              </svg>
+            </span>
+            <span>Cutaway</span>
+          </a>
+          <p data-i18n="fTag">元宝搜索帮忙找到公开素材入口，剪映套件负责生成可编辑草稿，最终取舍留给剪辑者。</p>
+        </div>
+
+        <div class="footer-col">
+          <h4 data-i18n="fc1">页面导航</h4>
+          <ul>
+            <li><a href="#studio" data-i18n="navStudio">示例演示</a></li>
+            <li><a href="#overview" data-i18n="navOverview">产品概览</a></li>
+            <li><a href="#cases" data-i18n="navCases">示例素材</a></li>
+            <li><a href="#editor" data-i18n="navEditor">字幕选镜</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4 data-i18n="fc2">示例文件</h4>
+          <ul>
+            <li><a href="sources.json" target="_blank" rel="noreferrer">sources.json</a></li>
+            <li><a href="shots.json" target="_blank" rel="noreferrer">shots.json</a></li>
+            <li><a href="neon.json" target="_blank" rel="noreferrer">neon.json</a></li>
+            <li><a href="example.srt" target="_blank" rel="noreferrer">example.srt</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4 data-i18n="fc3">项目文档</h4>
+          <ul>
+            <li><a href="https://github.com/yuxuan6426/yuanbao-cutaway" target="_blank" rel="noreferrer">Cutaway 仓库 ↗</a></li>
+            <li><a href="https://github.com/yuxuan6426/yuanbao-cutaway/blob/main/INSTALL_PROMPT.md" target="_blank" rel="noreferrer">安装清单 ↗</a></li>
+            <li><a href="https://github.com/yuxuan6426/yuanbao-cutaway/blob/main/SKILL.md" target="_blank" rel="noreferrer">Agent SKILL ↗</a></li>
+            <li><a href="https://github.com/yuxuan6426/yuanbao-cutaway/blob/main/README.en.md" target="_blank" rel="noreferrer">English README ↗</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4 data-i18n="fc4">上游与链接</h4>
+          <ul>
+            <li><a href="https://github.com/Monica-423/jianying-editing-suite" target="_blank" rel="noreferrer" data-i18n="fSuite">剪映剪辑技能套件 ↗</a></li>
+            <li><a href="https://monica-423.github.io/jianying-editing-suite/" target="_blank" rel="noreferrer" data-i18n="fSuitePages">剪映套件说明页 ↗</a></li>
+            <li><a href="https://search.tencent.com/home" target="_blank" rel="noreferrer" data-i18n="fYb">腾讯元宝搜索 ↗</a></li>
+            <li><a href="https://www.yuxuan.wiki/" target="_blank" rel="noreferrer" data-i18n="fAuthor">缪雨轩主页 ↗</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 Cutaway · <a href="https://www.yuxuan.wiki/" target="_blank" rel="noreferrer">缪雨轩</a> · MIT License</span>
+        <span data-i18n="fCred">上游草稿套件：Monica-423/jianying-editing-suite · 示例素材：NASA Public domain</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const I18N = {
+      zh: {
+        brandChip: "元宝搜索 × 剪映 12.1",
+        navHome: "首页", navStudio: "示例演示", navOverview: "产品概览", navCases: "示例素材", navEditor: "字幕选镜", navQs: "快速入门",
+        heroTitle: "让画面跟上你的口播",
+        heroL1: "读取字幕，通过腾讯元宝 SearchPro 检索 Wikimedia Commons 公共素材",
+        heroL2: "核对版权并生成预览视频，配合剪映套件输出可编辑的三轨草稿",
+        heroBtn1: "观看 29 秒示例", heroBtn2: "在线字幕选镜",
+        st1: "豆包配音完整示例", st2: "Public Domain / CC0", st3: "补画总占比上限", st4: "支持剪映首页草稿",
+        noticeTag: "项目动态",
+        scrubTitle: "三轨同步时间轴（点击蓝块跳转对应画面）",
+        arollTxt: "原口播轨道 · 豆包 Seed TTS 2.0 旁白",
+        subPill: "当前字幕", demoName: "行星肖像",
+        studioNote: "示例包含 3 段 NASA 公共领域素材（2 张照片和 1 段土星闪电视频），补画自动静音，已配合上游剪映套件在剪映专业版 12.1.0.15067 验证首页可见。",
+        ov1: "产品", ov2: "概览",
+        bATitle: "元宝搜索找素材", bASlogan: "找得到，也核得清来源",
+        bAIntro: "为口播视频设计：Cutaway 调用元宝 SearchPro 时限定检索 Wikimedia Commons，按关键词与文件名匹配度排序，再回原站核对许可并按 SHA-256 去重。",
+        ctaSearchApi: "试用在线选镜 →",
+        bBTitle: "配合剪映套件生成草稿", bBSlogan: "一条命令，生成三轨草稿",
+        bBIntro: "Cutaway 输出标准的 plan.json（schema_version: 2），交由上游开源项目 Monica-423/jianying-editing-suite（已支持 Windows 剪映专业版 11.9 与 12.1.0.15067）完成原生草稿构建、读回检查与首页登记。",
+        adaptTitle: "适用场景", adaptSub: "从口播选镜到剪映精调",
+        c1H: "科普与教学", c1a: "天文物理", c1b: "历史资料", c1c: "课程讲义",
+        c2H: "节拍控制", c2a: "前 3s 留白", c2b: "单镜 2–5s", c2c: "总占比 ≤55%",
+        c3H: "剪映 12.1 套件", c3a: "plan.json v2", c3b: "原生读回检查", c3c: "首页登记",
+        c4H: "Agent 配合", c4a: "SKILL.md", c4b: "安装清单", c4c: "16 项单测",
+        pipeTitle: "完整流程",
+        p1H: "字幕选镜与预演", p1P: "在网页或 Agent 中填好英文关键词，先运行 --dry-run 检查时间段和占比，不消耗搜索额度。",
+        p2H: "元宝搜索与核验", p2P: "限定 commons.wikimedia.org 找候选，回原站确认 Public domain / CC0 并按 SHA-256 去重。",
+        p3H: "交由剪映套件出草稿", p3P: "生成 preview.mp4 与 plan.json，调用剪映套件构建 12.1 原生草稿，加 --register 登记首页。",
+        ctaSuite: "查看上游剪映剪辑套件 →", ctaInstall: "查看安装与接入清单 →",
+        casesTitle: "示例素材与上游套件",
+        casesDesc: "文件名只能做初筛，最后还要看实际画面。这里列出《行星肖像》的三段 NASA 公共领域素材、关键词修改前后的对照，以及上游剪映套件的衔接方式。",
+        carouselHint: "点击左右箭头查看全部 5 张卡片",
+        ed1: "在线字幕选镜与", ed2: "节拍检查",
+        edDesc: "打开本地 UTF-8 .srt 文件，给想配画的句子写英文关键词，页面会按 cutaway.py 同样规则估算覆盖比例并导出 shots.json。字幕只在本地浏览器处理，不会上传。",
+        edOpen: "📂 打开本地 SRT", edReset: "恢复示例字幕", edExport: "导出 shots.json",
+        edInit: "已载入 29 秒《行星肖像》示例字幕，修改关键词即可看到实时节拍结果。",
+        edPriv: "🔒 只在本地浏览器处理", copyBtn: "复制命令",
+        qs1: "快速", qs2: "入门",
+        qsDesc: "四步完成环境准备，在本机跑通元宝 SearchPro 检索与剪映草稿生成。",
+        q1T: "安装上游剪映套件", q1P: "先部署 Monica-423/jianying-editing-suite 并通过 doctor 检查，用于构建和登记剪映 11.9 / 12.1 草稿。",
+        q2T: "安装 Cutaway 并测试", q2P: "克隆本仓库，安装 pysubs2 与 requests，运行 16 项单元测试和 --dry-run 离线预演。",
+        q3T: "配置元宝 API Key", q3P: "在腾讯云开通元宝搜索 SearchPro，把密钥放到环境变量中，并准备好 shots.json。",
+        q4T: "生成预览与剪映草稿", q4P: "自动检索素材、核对版权、输出 preview.mp4 与 plan.json，再由剪映套件生成草稿并可选登记首页。",
+        fTag: "元宝搜索帮忙找到公开素材入口，剪映套件负责生成可编辑草稿，最终取舍留给剪辑者。",
+        fc1: "页面导航", fc2: "示例文件", fc3: "项目文档", fc4: "上游与链接",
+        fSuite: "剪映剪辑技能套件 ↗", fSuitePages: "剪映套件说明页 ↗", fYb: "腾讯元宝搜索 ↗", fAuthor: "缪雨轩主页 ↗",
+        fCred: "上游草稿套件：Monica-423/jianying-editing-suite · 示例素材：NASA Public domain"
+      },
+      en: {
+        brandChip: "Yuanbao × Jianying 12.1",
+        navHome: "Home", navStudio: "Demo", navOverview: "Overview", navCases: "Examples", navEditor: "SRT Editor", navQs: "Quick Start",
+        heroTitle: "Let Visuals Follow Your Voice",
+        heroL1: "Reads SRT subtitles and queries Tencent Yuanbao SearchPro on Wikimedia Commons",
+        heroL2: "Verifies licenses, renders a preview video, and builds editable 3-track Jianying drafts via the upstream suite",
+        heroBtn1: "Watch 29s Demo", heroBtn2: "Open SRT Editor",
+        st1: "Narrated Demo Video", st2: "Public Domain / CC0", st3: "B-Roll Coverage Cap", st4: "Jianying Home Draft",
+        noticeTag: "UPDATES",
+        scrubTitle: "Synced 3-Track Timeline (Click any blue shot to jump)",
+        arollTxt: "A-Roll Track · Doubao Seed TTS 2.0 Narration",
+        subPill: "Subtitle", demoName: "Planetary Portraits",
+        studioNote: "Uses 3 verified Public Domain NASA files (2 photos and 1 Saturn lightning clip). B-roll is muted automatically and verified on Jianying Pro 12.1.0.15067 via jianying-editing-suite.",
+        ov1: "Product ", ov2: "Overview",
+        bATitle: "Find Media with Yuanbao Search", bASlogan: "Find Faster, Verify Every Source",
+        bAIntro: "Cutaway scopes Tencent Yuanbao SearchPro to Wikimedia Commons, ranks candidates by keyword overlap, checks Public domain / CC0 metadata directly, and deduplicates by SHA-256.",
+        ctaSearchApi: "Try Local SRT Editor →",
+        bBTitle: "Build Drafts via Jianying Suite", bBSlogan: "One Command to Editable Tracks",
+        bBIntro: "Cutaway writes a standard schema_version: 2 plan.json and calls upstream Monica-423/jianying-editing-suite (verified on Windows Jianying Pro 11.9 & 12.1.0.15067) to build, validate, and optionally register the draft.",
+        adaptTitle: "Use Cases", adaptSub: "From SRT cues to editable Jianying tracks",
+        c1H: "Education", c1a: "Astronomy", c1b: "Archives", c1c: "Lectures",
+        c2H: "Pacing Rules", c2a: "3s Intro Hold", c2b: "2–5s Cuts", c2c: "<=55% Cap",
+        c3H: "Jianying 12.1", c3a: "plan.json v2", c3b: "Native Readback", c3c: "Home Register",
+        c4H: "Agent Ready", c4a: "SKILL.md", c4b: "Setup Guide", c4c: "16 Unit Tests",
+        pipeTitle: "End-to-End Flow",
+        p1H: "Select Cues & Dry-Run", p1P: "Pick 2–6 English keywords in the browser or via SKILL.md and check slots offline with --dry-run.",
+        p2H: "Search & Verify License", p2P: "Scope SearchPro to Wikimedia Commons, verify Public domain / CC0 metadata, and dedup via SHA-256.",
+        p3H: "Build via Jianying Suite", p3P: "Render preview.mp4 and plan.json, then call jianying-editing-suite for native 12.1 build and home sync.",
+        ctaSuite: "Open Upstream Jianying Suite →", ctaInstall: "Read Setup Checklist →",
+        casesTitle: "Verified Shots & Upstream Suite",
+        casesDesc: "Filenames only screen candidates; the frame makes the final call. Review all 3 NASA cuts, the keyword refinement example, and how Cutaway connects to jianying-editing-suite.",
+        carouselHint: "Use arrows to view all 5 cards",
+        ed1: "Local SRT Editor & ", ed2: "Pacing Check",
+        edDesc: "Load a local UTF-8 .srt file, enter English keywords for target cues, preview pacing coverage live, and export shots.json. Everything stays in your browser.",
+        edOpen: "📂 Open Local SRT", edReset: "Reset Demo SRT", edExport: "Export shots.json",
+        edInit: "Loaded the 29s Planetary Portraits demo SRT. Edit any query to see pacing checks update.",
+        edPriv: "🔒 Runs Locally in Browser", copyBtn: "Copy Command",
+        qs1: "Quick ", qs2: "Start",
+        qsDesc: "Connect Tencent Yuanbao SearchPro and Monica-423/jianying-editing-suite in four steps.",
+        q1T: "Install Jianying Suite", q1P: "Deploy Monica-423/jianying-editing-suite and verify doctor for native Jianying 11.9 / 12.1 support.",
+        q2T: "Install & Test Cutaway", q2P: "Clone this repo, install pysubs2 and requests, and run 16 unit tests plus --dry-run.",
+        q3T: "Set SearchPro Key", q3P: "Export TENCENTCLOUD_WSA_APIKEY locally and save shots.json from the editor above.",
+        q4T: "Render & Build Draft", q4P: "Fetch verified media, output preview.mp4 and plan.json, and create the Jianying draft via the suite.",
+        fTag: "Yuanbao SearchPro finds public-domain sources; jianying-editing-suite delivers editable 12.1 drafts.",
+        fc1: "Navigation", fc2: "Demo Files", fc3: "Docs", fc4: "Upstream & Links",
+        fSuite: "Jianying Editing Suite ↗", fSuitePages: "Suite Product Page ↗", fYb: "Yuanbao Search ↗", fAuthor: "Yuxuan Miao ↗",
+        fCred: "Upstream suite: Monica-423/jianying-editing-suite · Media: NASA Public domain"
+      }
+    };
+
+    const POP_DATA = {
+      entity: {
+        zh: ["英文关键词匹配", "文件名与摘要打分", "把中文口播提炼为 2–6 个英文具体名词（如探测器、天体与画面主体），按文件名匹配度优先排序。", "实际修改对照", "把 Voyager 1 Jupiter moons 改成 Voyager 1 Jupiter Io Europa 后，一次就找到了木卫一与木卫二同框的原图。"],
+        en: ["English Keyword Matching", "Filename & Passage Scoring", "Turns spoken cues into 2–6 concrete English terms and ranks Wikimedia Commons filenames by token overlap.", "Query Refinement Example", "Changing 'Voyager 1 Jupiter moons' to 'Voyager 1 Jupiter Io Europa' hit NASA/JPL's twin-moon frame."]
+      },
+      site: {
+        zh: ["限定 Wikimedia Commons", "站内定向搜索", "调用元宝 SearchPro 时传入 Site='commons.wikimedia.org'，直接锁定规范的公共媒体文件页，减少无关转载。", "控制检索次数", "默认限制每次运行检索条数，配合 --dry-run 先离线核对时间段，不浪费额度。"],
+        en: ["Scoped to Wikimedia Commons", "Site-Restricted SearchPro", "Passes Site='commons.wikimedia.org' to SearchPro so only structured media file pages are considered.", "Controlled Query Limit", "Caps queries per run and lets you check timing slots offline first with --dry-run."]
+      },
+      license: {
+        zh: ["Public Domain / CC0 版权核验", "回原站查元数据", "不只看搜索摘要，直接请求 Wikimedia Commons 文件元数据接口，只放行 Public domain 或 CC0 1.0 且不超 65 MB 的文件。", "保留跳过记录", "未通过版权、体积或域名核验的候选都会记录在 search.json，方便排查。"],
+        en: ["Public Domain / CC0 Check", "Direct Commons API Verification", "Reads extmetadata directly from Wikimedia Commons and admits only Public domain / CC0 files under 65 MB.", "Transparent Audit Log", "Every skipped candidate and reason is recorded in search.json."]
+      },
+      rhythm: {
+        zh: ["剪辑节拍与时长控制", "保留口播节奏", "前 3.0 秒留给原口播建立感，切镜延后 0.15 秒防抢话，单段补画 2–5 秒且间隔至少 1.5 秒。", "覆盖率不超过 55%", "补画总时长默认不超过全片 55%，找不到合适素材的位置安心留给原画面。"],
+        en: ["Pacing & Duration Rules", "Keep Vocal Flow Natural", "Holds the first 3.0s on the main track, offsets cut-ins by 0.15s, keeps cuts 2–5s with >=1.5s gaps.", "55% Coverage Limit", "Caps total B-roll at 55% and leaves unmatched cues on the main track."]
+      },
+      dedup: {
+        zh: ["SHA-256 指纹去重与溯源", "完整性检查", "校验下载字节数与元数据一致，计算 SHA-256，防止同一张图或视频在同一条片子里重复出现。", "逐镜保存出处", "sources.json 记录每段切镜的毫秒起止、检索词、作者署名、许可类型与原件网址。"],
+        en: ["SHA-256 Dedup & Provenance", "Exact Byte Verification", "Checks downloaded byte size and hashes files with SHA-256 so no clip repeats on a timeline.", "Per-Shot Source Manifest", "sources.json stores timestamps, query, credit, license, and Wikimedia Commons URL."]
+      },
+      mute: {
+        zh: ["视频自动静音与 16:9 适配", "不干扰人声", "无论是照片还是视频补画，FFmpeg 处理时都会关闭补画原声，避免和口播声音打架。", "统一 1280×720 画面", "自动保留原图比例并补齐柔和暗底，输出 30fps MP4，预览清晰整齐。"],
+        en: ["Auto-Muted 16:9 Clips", "Clean Narration Audio", "Strips B-roll audio automatically (-an / volume=0) so archival clips never clash with speech.", "Consistent 720p Output", "Preserves original aspect ratio over a dark blurred backdrop at 1280×720 30fps."]
+      },
+      jianying: {
+        zh: ["配合上游剪映剪辑套件", "适配剪映 11.9 与 12.1.0.15067", "直接调用开源上游 Monica-423/jianying-editing-suite（已支持 12.1 的 bun.exe 宿主指纹与中文环境进程检查）。", "原生草稿与首页登记", "消费标准 plan.json（schema_version: 2）完成草稿构建和读回校验，加 --register 可登记到剪映首页。"],
+        en: ["Upstream Jianying Editing Suite", "Supports Jianying 11.9 & 12.1.0.15067", "Calls Monica-423/jianying-editing-suite with verified bun.exe host binding and localized Windows checks.", "Native Draft & Home Sync", "Consumes schema_version: 2 plan.json for build/validate and optional --register to Jianying Home."]
+      }
+    };
+
+    const NOTICES = {
+      zh: [
+        "Cutaway 已衔接上游 Monica-423/jianying-editing-suite，支持剪映专业版 11.9 与 12.1.0.15067",
+        "29 秒《行星肖像》豆包配音示例已通过剪映首页可见验收，逐镜出处可直接跳转核对",
+        "元宝 SearchPro 限定 commons.wikimedia.org 检索，只放行 Public domain / CC0 并按 SHA-256 去重",
+        "支持 --dry-run 离线预演，内置 SKILL.md、安装清单与 16 项离线单元测试"
+      ],
+      en: [
+        "Cutaway connects to Monica-423/jianying-editing-suite with Jianying Pro 11.9 & 12.1.0.15067 support",
+        "29s Planetary Portraits demo verified on the Jianying Pro 12.1 home screen with full source links",
+        "Yuanbao SearchPro restricted to Wikimedia Commons with Public domain / CC0 and SHA-256 dedup",
+        "Includes offline --dry-run preview, SKILL.md, setup guide, and 16 offline unit tests"
+      ]
+    };
+
+    const SHOT_META = [
+      { shortZh: "火星峡谷", shortEn: "Mars", titleZh: "海盗号 · 火星水手峡谷", titleEn: "Viking · Valles Marineris", ico: "ico-mars", glyph: "♂", descZh: "1980 年海盗号轨道器经典拼接影像，精准对应开场「海盗号拍下的这道长长的裂痕就是水手峡谷」。", descEn: "1980 Viking Orbiter mosaic matching the opening Valles Marineris narration." },
+      { shortZh: "木星双卫", shortEn: "Jupiter", titleZh: "旅行者一号 · 木星双卫星", titleEn: "Voyager 1 · Jupiter, Io & Europa", ico: "ico-jup", glyph: "♃", descZh: "将初版笼统词 Voyager 1 Jupiter moons 细化为 Voyager 1 Jupiter Io Europa，一次命中木卫一与木卫二同框原图。", descEn: "Refining 'Voyager 1 Jupiter moons' to 'Io Europa' retrieved NASA/JPL's iconic twin-moon photograph." },
+      { shortZh: "土星闪电", shortEn: "Saturn", titleZh: "卡西尼号 · 土星大气闪电", titleEn: "Cassini · Saturn Lightning", ico: "ico-sat", glyph: "♄", descZh: "公共领域 OGV 实拍视频自动静音转码，旁白说完「先别眨眼」后画面中的闪电精准点亮。", descEn: "Public-domain OGV video auto-muted and timed so the lightning flashes right after 'don't blink'." }
+    ];
+
+    let lang = "zh";
+    let popKey = "entity";
+    let noticeIdx = 0;
+    let slideIdx = 0;
+    let demoSources = [];
+    let demoCues = [];
+    let editorCues = [];
+    let rawDemoSrt = "";
+    let rawDemoShots = {};
+
+    const $ = (s) => document.querySelector(s);
+    const video = $("#demoVideo");
+    const TOTAL_MS = 29000;
+
+    function fmtSec(ms) {
+      const s = ms / 1000;
+      const m = Math.floor(s / 60);
+      return `${String(m).padStart(2, "0")}:${(s % 60).toFixed(2).padStart(5, "0")}`;
+    }
+    function parseTs(ts) {
+      const m = ts.trim().match(/^(\d{2}):(\d{2}):(\d{2})[,.](\d{3})$/);
+      return m ? (+m[1] * 3600 + +m[2] * 60 + +m[3]) * 1000 + +m[4] : null;
+    }
+    function parseSrt(text) {
+      const blocks = text.replace(/^\uFEFF/, "").trim().split(/\r?\n\s*\r?\n/);
+      const out = [];
+      for (const b of blocks) {
+        const lines = b.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        if (lines.length < 3 || !/^\d+$/.test(lines[0])) throw new Error("bad");
+        const parts = lines[1].split("-->");
+        if (parts.length !== 2) throw new Error("bad");
+        const start = parseTs(parts[0]), end = parseTs(parts[1]);
+        if (start === null || end === null || end <= start) throw new Error("bad");
+        out.push({ idx: out.length + 1, start, end, text: lines.slice(2).join(" ") });
+      }
+      if (!out.length) throw new Error("empty");
+      return out;
+    }
+    function computeSlot(start, end, total, planned) {
+      const begin = Math.max(start + 150, planned.length ? planned[planned.length - 1].end + 1500 : 3000);
+      const used = planned.reduce((a, b) => a + (b.end - b.start), 0);
+      const rem = Math.floor(total * 0.55) - used;
+      const stop = Math.min(end, begin + 5000, begin + rem, total);
+      return stop - begin >= 2000 ? [begin, stop] : null;
+    }
+
+    function renderPop() {
+      const d = POP_DATA[popKey][lang];
+      $("#popHeading").textContent = d[0];
+      $("#popSub1").textContent = d[1];
+      $("#popTxt1").textContent = d[2];
+      $("#popSub2").textContent = d[3];
+      $("#popTxt2").textContent = d[4];
+      document.querySelectorAll(".c-node").forEach((n) => n.classList.toggle("active", n.dataset.key === popKey));
+    }
+
+    function renderNotices() {
+      const list = NOTICES[lang];
+      const track = $("#noticeTrack");
+      track.replaceChildren();
+      [...list, ...list].forEach((t, i) => {
+        const sp = document.createElement("span");
+        sp.className = "notice-item" + (i % 2 === 0 ? " hl" : "");
+        sp.textContent = t;
+        track.append(sp);
+      });
+      $("#noticeMobileTxt").textContent = list[noticeIdx % list.length];
+      const dots = $("#noticeDots");
+      dots.replaceChildren();
+      list.forEach((_, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("aria-label", "Notice " + (i + 1));
+        b.classList.toggle("active", i === noticeIdx % list.length);
+        b.onclick = () => { noticeIdx = i; renderNotices(); };
+        dots.append(b);
+      });
+    }
+
+    function updateCarouselPos() {
+      const track = $("#carouselTrack");
+      const maxSlide = Math.max(0, track.children.length - 3);
+      slideIdx = Math.max(0, Math.min(slideIdx, maxSlide));
+      track.style.transform = `translateX(-${slideIdx * 300}px)`;
+    }
+
+    function renderDemoAndCases() {
+      const lane = $("#brollLane");
+      lane.querySelectorAll("button").forEach((b) => b.remove());
+      const stream = $("#shotStream");
+      stream.replaceChildren();
+      const track = $("#carouselTrack");
+      track.replaceChildren();
+
+      demoSources.forEach((s, i) => {
+        const m = SHOT_META[i];
+        const jump = () => {
+          video.currentTime = s.start / 1000 + 0.08;
+          video.play().catch(() => {});
+          document.getElementById("studio").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        };
+
+        const rb = document.createElement("button");
+        rb.type = "button";
+        rb.dataset.shot = i;
+        rb.textContent = lang === "zh" ? m.shortZh : m.shortEn;
+        rb.style.left = (s.start / TOTAL_MS * 100).toFixed(2) + "%";
+        rb.style.width = ((s.end - s.start) / TOTAL_MS * 100).toFixed(2) + "%";
+        rb.onclick = jump;
+        lane.append(rb);
+
+        const row = document.createElement("div");
+        row.className = "shot-entry";
+        row.dataset.shot = i;
+        row.onclick = (e) => { if (e.target.tagName !== "A") jump(); };
+        row.innerHTML = `
+          <div class="shot-entry-top">
+            <span class="shot-entry-title">${lang === "zh" ? m.titleZh : m.titleEn}</span>
+            <span class="shot-entry-time">${(s.start / 1000).toFixed(2)}s–${(s.end / 1000).toFixed(2)}s</span>
+          </div>
+          <div class="shot-entry-q">${s.query}</div>
+          <div class="shot-entry-meta">
+            <span class="tag-pd">✓ ${s.license}</span>
+            <a href="${s.source}" target="_blank" rel="noreferrer">${s.artist} ↗</a>
+          </div>`;
+        stream.append(row);
+
+        const card = document.createElement("article");
+        card.className = "c-card";
+        card.innerHTML = `
+          <div class="c-card-top">
+            <span class="c-ico ${m.ico}">${m.glyph}</span>
+            <div>
+              <h3>${lang === "zh" ? m.titleZh : m.titleEn}</h3>
+              <div class="c-sub">${s.artist} · ${s.license}</div>
+            </div>
+          </div>
+          <p>${lang === "zh" ? m.descZh : m.descEn}</p>
+          <div class="c-card-foot">
+            <button type="button" class="c-jump">${lang === "zh" ? "跳转实片 ▶" : "Jump ▶"}</button>
+            <a href="${s.source}" target="_blank" rel="noreferrer">${lang === "zh" ? "核对原件 ↗" : "Commons ↗"}</a>
+          </div>`;
+        card.querySelector(".c-jump").onclick = jump;
+        track.append(card);
+      });
+
+      // Ecosystem Card 4: Upstream Jianying Editing Suite
+      const c4 = document.createElement("article");
+      c4.className = "c-card";
+      c4.innerHTML = `
+        <div class="c-card-top">
+          <span class="c-ico ico-jy">✂</span>
+          <div>
+            <h3>${lang === "zh" ? "剪映剪辑技能套件" : "Jianying Editing Suite"}</h3>
+            <div class="c-sub">Monica-423 · 剪映 11.9 / 12.1.0.15067</div>
+          </div>
+        </div>
+        <p>${lang === "zh" ? "Cutaway 输出标准的 plan.json（schema_version: 2），交由上游开源剪映套件按本机版本指纹完成原生草稿构建、读回检查与首页登记。" : "Cutaway writes schema_version: 2 plan.json and relies on upstream Monica-423/jianying-editing-suite to build, validate, and register Jianying 11.9 & 12.1 drafts."}</p>
+        <div class="c-card-foot">
+          <a href="https://monica-423.github.io/jianying-editing-suite/" target="_blank" rel="noreferrer">${lang === "zh" ? "套件说明页 ↗" : "Suite Page ↗"}</a>
+          <a href="https://github.com/Monica-423/jianying-editing-suite" target="_blank" rel="noreferrer">GitHub ↗</a>
+        </div>`;
+      track.append(c4);
+
+      // Ecosystem Card 5: Agent Setup
+      const c5 = document.createElement("article");
+      c5.className = "c-card";
+      c5.innerHTML = `
+        <div class="c-card-top">
+          <span class="c-ico ico-ai">AI</span>
+          <div>
+            <h3>${lang === "zh" ? "一句话让 Agent 接入" : "One-Sentence Agent Setup"}</h3>
+            <div class="c-sub">INSTALL_PROMPT.md · SKILL.md</div>
+          </div>
+        </div>
+        <p>${lang === "zh" ? "把 README 里的一句话提示词发给 Antigravity、Codex、Claude Code 或 Cursor，即可自动检查上游剪映套件、跑通 16 项单测与离线预演并开始使用。" : "Paste the prompt in README into Antigravity, Codex, Claude Code, or Cursor to install dependencies, check jianying-editing-suite, and verify all 16 tests."}</p>
+        <div class="c-card-foot">
+          <a href="https://github.com/yuxuan6426/yuanbao-cutaway/blob/main/INSTALL_PROMPT.md" target="_blank" rel="noreferrer">${lang === "zh" ? "查看安装清单 ↗" : "Setup Guide ↗"}</a>
+          <a href="https://github.com/yuxuan6426/yuanbao-cutaway/blob/main/SKILL.md" target="_blank" rel="noreferrer">SKILL.md ↗</a>
+        </div>`;
+      track.append(c5);
+
+      updateCarouselPos();
+    }
+
+    function syncVideo() {
+      const tMs = (video.currentTime || 0) * 1000;
+      const pct = Math.min(100, Math.max(0, tMs / TOTAL_MS * 100)).toFixed(2) + "%";
+      $("#phB").style.left = pct;
+      $("#phA").style.left = pct;
+      $("#playClock").textContent = `${fmtSec(tMs)} / ${fmtSec(TOTAL_MS)}`;
+      demoSources.forEach((s, i) => {
+        const on = tMs >= s.start && tMs < s.end;
+        document.querySelectorAll(`[data-shot="${i}"]`).forEach((el) => el.classList.toggle("on", on));
+      });
+      const cue = demoCues.find((c) => tMs >= c.start && tMs <= c.end);
+      if (cue) $("#liveSub").textContent = cue.text;
+    }
+
+    function evalEditor() {
+      const total = editorCues.length ? editorCues[editorCues.length - 1].end : 0;
+      const planned = [];
+      document.querySelectorAll(".cue-row").forEach((row, i) => {
+        const cue = editorCues[i];
+        const val = row.querySelector("input").value.trim();
+        const st = row.querySelector(".cue-state");
+        row.classList.remove("hit");
+        st.className = "cue-state";
+        if (!val) {
+          st.classList.add("skip");
+          st.textContent = lang === "zh" ? "保留主轨" : "Keep A-roll";
+          return;
+        }
+        const slot = computeSlot(cue.start, cue.end, total, planned);
+        if (slot) {
+          planned.push({ start: slot[0], end: slot[1] });
+          row.classList.add("hit");
+          st.classList.add("ok");
+          st.textContent = `✓ ${(slot[0] / 1000).toFixed(1)}s–${(slot[1] / 1000).toFixed(1)}s`;
+        } else {
+          st.classList.add("warn");
+          let r = lang === "zh" ? "预算/时长不足" : "Slot tight";
+          if (cue.end < 5000 && !planned.length) r = lang === "zh" ? "前3s留白区" : "3s intro hold";
+          else if (planned.length && cue.end - (planned[planned.length - 1].end + 1500) < 2000) r = lang === "zh" ? "间隔<1.5s" : "Gap < 1.5s";
+          st.textContent = `⚠ ${r}`;
+        }
+      });
+      const cov = planned.reduce((a, b) => a + (b.end - b.start), 0);
+      const pct = total ? (cov / total * 100) : 0;
+      $("#budgetText").textContent = lang === "zh"
+        ? `预计入轨 ${planned.length} 镜 · 覆盖率 ${pct.toFixed(1)}% / 55%`
+        : `${planned.length} shots · ${pct.toFixed(1)}% / 55% cap`;
+      const fill = $("#budgetFill");
+      fill.style.width = Math.min(100, (pct / 55) * 100).toFixed(1) + "%";
+      fill.classList.toggle("warn", pct > 50);
+    }
+
+    function renderEditor(cues, values = {}) {
+      editorCues = cues;
+      const box = $("#cueList");
+      box.replaceChildren();
+      cues.forEach((c) => {
+        const row = document.createElement("div");
+        row.className = "cue-row";
+        row.innerHTML = `
+          <span class="cue-no">${c.idx}</span>
+          <span class="cue-t">${fmtSec(c.start)}</span>
+          <span class="cue-txt"></span>
+          <input class="cue-in" type="text" placeholder="${lang === "zh" ? "留空保留主轨（2–6 个英文实体词）" : "Leave empty for A-roll (2–6 English entities)"}" aria-label="Cue ${c.idx}">
+          <span class="cue-state skip"></span>`;
+        row.querySelector(".cue-txt").textContent = c.text;
+        const inp = row.querySelector("input");
+        inp.value = values[c.idx] || values[String(c.idx)] || "";
+        inp.oninput = evalEditor;
+        box.append(row);
+      });
+      evalEditor();
+    }
+
+    function applyLang() {
+      document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+      $("#langToggle").textContent = lang === "zh" ? "EN" : "中文";
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const k = el.dataset.i18n;
+        if (I18N[lang][k]) el.textContent = I18N[lang][k];
+      });
+      renderNotices();
+      renderPop();
+      if (demoSources.length) renderDemoAndCases();
+      if (editorCues.length) {
+        const cur = {};
+        document.querySelectorAll(".cue-row input").forEach((inp, i) => { if (inp.value.trim()) cur[i + 1] = inp.value.trim(); });
+        renderEditor(editorCues, cur);
+      }
+      syncVideo();
+    }
+
+    $("#langToggle").onclick = () => { lang = lang === "zh" ? "en" : "zh"; applyLang(); };
+    $("#prevSlide").onclick = () => { slideIdx--; updateCarouselPos(); };
+    $("#nextSlide").onclick = () => { slideIdx++; updateCarouselPos(); };
+
+    const menuToggle = $("#menuToggle"), drawer = $("#mobileDrawer");
+    menuToggle.onclick = () => {
+      const open = drawer.classList.toggle("open");
+      menuToggle.setAttribute("aria-expanded", String(open));
+      drawer.setAttribute("aria-hidden", String(!open));
+    };
+    drawer.querySelectorAll("a").forEach((a) => {
+      a.onclick = () => {
+        drawer.classList.remove("open");
+        menuToggle.setAttribute("aria-expanded", "false");
+        drawer.setAttribute("aria-hidden", "true");
+      };
+    });
+
+    document.querySelectorAll(".c-node").forEach((node) => {
+      const pick = () => { popKey = node.dataset.key; renderPop(); };
+      node.onclick = pick;
+      node.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
+    });
+
+    $("#srtFile").onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const parsed = parseSrt(await file.text());
+        renderEditor(parsed, {});
+        $("#editorStatus").textContent = lang === "zh"
+          ? `已在本地载入 ${file.name}（共 ${parsed.length} 条字幕）。`
+          : `Loaded ${file.name} locally (${parsed.length} cues).`;
+        $("#cliCmd").textContent = `python cutaway.py "${file.name}" out-run --shots shots.json --jianying-suite "$HOME/jianying-editing-suite" --draft-name "Cutaway"`;
+      } catch {
+        $("#editorStatus").textContent = lang === "zh"
+          ? "SRT 解析失败，请检查是否为标准编号且无重叠的 UTF-8 文件。"
+          : "Could not parse SRT. Check numbering and timestamps.";
+      }
+    };
+    $("#resetDemo").onclick = () => {
+      if (!rawDemoSrt) return;
+      renderEditor(parseSrt(rawDemoSrt), rawDemoShots);
+      $("#srtFile").value = "";
+      $("#editorStatus").textContent = I18N[lang].edInit;
+      $("#cliCmd").textContent = 'python cutaway.py example.srt out-demo --shots shots.json --jianying-suite "$HOME/jianying-editing-suite" --draft-name "行星肖像"';
+    };
+    $("#exportShots").onclick = () => {
+      const out = {};
+      document.querySelectorAll(".cue-row input").forEach((inp, i) => { if (inp.value.trim()) out[String(i + 1)] = inp.value.trim(); });
+      if (!Object.keys(out).length) {
+        $("#editorStatus").textContent = lang === "zh" ? "请先填写至少一条英文实体词。" : "Enter at least one entity keyword first.";
+        return;
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
+      a.download = "shots.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      $("#editorStatus").textContent = lang === "zh" ? `已导出 shots.json（含 ${Object.keys(out).length} 镜）。` : `Exported shots.json (${Object.keys(out).length} shots).`;
+    };
+    $("#copyCli").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText($("#cliCmd").textContent);
+        $("#copyCli").textContent = lang === "zh" ? "已复制 ✓" : "Copied ✓";
+        setTimeout(() => { $("#copyCli").textContent = I18N[lang].copyBtn; }, 1600);
+      } catch {}
+    };
+
+    video.addEventListener("timeupdate", syncVideo);
+    setInterval(() => { noticeIdx = (noticeIdx + 1) % NOTICES[lang].length; renderNotices(); }, 4500);
+
+    Promise.all([
+      fetch("sources.json?v=120").then((r) => r.json()),
+      fetch("example.srt?v=120").then((r) => r.text()),
+      fetch("shots.json?v=120").then((r) => r.json())
+    ]).then(([sources, srtText, shots]) => {
+      demoSources = sources;
+      rawDemoSrt = srtText;
+      rawDemoShots = shots;
+      demoCues = parseSrt(srtText);
+      renderNotices();
+      renderPop();
+      renderDemoAndCases();
+      renderEditor(demoCues, shots);
+      syncVideo();
+    }).catch(() => {
+      renderNotices();
+      renderPop();
+    });
+  </script>
+</body>
+</html>

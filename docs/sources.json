@@ -1,0 +1,50 @@
+[
+  {
+    "name": "PlanetMars-VallesMarineris-VikingOrbiter-1980.jpg",
+    "sha256": "51117312cc363dd162de09c81f53fea120038b6c2f1546c6eb0edae1575737a4",
+    "file": "51117312cc363dd1.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:PlanetMars-VallesMarineris-VikingOrbiter-1980.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/1/14/PlanetMars-VallesMarineris-VikingOrbiter-1980.jpg",
+    "license": "Public domain",
+    "artist": "NASA/USGS",
+    "retrieved": "2026-12-27T11:47:17.590330+00:00",
+    "search_result": "https://commons.wikimedia.org/wiki/File:PlanetMars-VallesMarineris-VikingOrbiter-1980.jpg",
+    "query": "Mars Viking",
+    "start": 2600,
+    "end": 8300,
+    "cue": 2,
+    "clip": "shot-2.mp4"
+  },
+  {
+    "name": "Voyager 1 Jupiter Io Europa.jpg",
+    "sha256": "ba60399dd5c1d731803d016133fd31e4d461f6eaa37c258d1947b76eaee490ed",
+    "file": "ba60399dd5c1d731.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Voyager_1_Jupiter_Io_Europa.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/8/84/Voyager_1_Jupiter_Io_Europa.jpg",
+    "license": "Public domain",
+    "artist": "NASA/JPL",
+    "retrieved": "2026-12-27T11:47:54.224481+00:00",
+    "search_result": "https://commons.wikimedia.org/w/index.php?curid=1004994",
+    "query": "Voyager 1 Jupiter Io Europa",
+    "start": 9500,
+    "end": 16900,
+    "cue": 4,
+    "clip": "shot-4.mp4"
+  },
+  {
+    "name": "Lightning Flashing on Saturn 444362main pia12576 mov.ogv",
+    "sha256": "74b400385a73c9ebd325a3428e46a4a8c61b1c7c54fe2a33a36be68f54fe5b18",
+    "file": "74b400385a73c9eb.ogv",
+    "source": "https://commons.wikimedia.org/wiki/File:Lightning_Flashing_on_Saturn_444362main_pia12576_mov.ogv",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/6/61/Lightning_Flashing_on_Saturn_444362main_pia12576_mov.ogv",
+    "license": "Public domain",
+    "artist": "Credit: NASA/JPL-Caltech/SSI",
+    "retrieved": "2026-12-27T11:47:58.904428+00:00",
+    "search_result": "https://commons.wikimedia.org/entity/M10253569",
+    "query": "Saturn Cassini",
+    "start": 18400,
+    "end": 24700,
+    "cue": 7,
+    "clip": "shot-7.mp4"
+  }
+]
